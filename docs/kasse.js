@@ -7,6 +7,7 @@
   var video=$('video'), leinwand=document.createElement('canvas'), ctx=leinwand.getContext('2d',{willReadFrequently:true});
   var strom=null, laeuft=false, letzterCode='', letzteZeit=0;
 
+  ablageBasis();            // ohne bekannte Ablage sofort zum Verbinden
   httpsHinweis($('hinweis'));
 
   function zeige(s){

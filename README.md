@@ -6,29 +6,38 @@ Dieses Projekt ist **unabhängig** von der großen „Guthabenkasse“.
 
 ## So geht es
 
-1. **Rechner:** Node.js (LTS) installieren, von <https://nodejs.org>. Das ist die einzige Installation.
-2. Dieses Projekt als ZIP laden, entpacken, **`start.bat`** (Windows) oder **`start.sh`** (Mac/Linux) starten.
-3. Im Fenster erscheint eine Adresse wie `https://192.168.0.20:8443`. Rechner und Geräte müssen im selben WLAN sein (ein Router ohne Internet genügt).
-4. Diese Adresse auf den Handys/Tablets öffnen. Beim ersten Mal kommt eine Sicherheitswarnung: **Erweitert → Trotzdem fortfahren**. Sie ist nötig, damit die Kamera geht, und kommt nur einmal je Gerät.
+**Einmal vorbereiten (mit Internet)**
+
+1. **Rechner für die Ablage:** Node.js (LTS) von <https://nodejs.org> installieren. Das ist die einzige Installation.
+2. Dieses Projekt als ZIP laden und entpacken. **`start.bat`** (Windows) oder **`start.sh`** (Mac/Linux) starten. Im Fenster steht die Adresse der Ablage, zum Beispiel `https://192.168.0.20:8443`.
+3. **Auf jedem Gerät** (Handy/Tablet/Chromebook) die App-Adresse öffnen: `https://joergroeloffs-coder.github.io/Guthabenkasse-einfach/`. Im Browsermenü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen. Danach startet sie auch **ohne Internet**.
+4. Beim ersten Öffnen fragt die App nach der **Adresse der Ablage**: `192.168.0.20` eintragen, „Prüfen“. Kommt eine Sicherheitswarnung, den Link öffnen und dort **Erweitert → Trotzdem fortfahren** wählen (nötig, damit die Kamera und die Verbindung gehen, einmal je Gerät). Chrome fragt eventuell zusätzlich nach dem Zugriff auf Geräte im lokalen Netzwerk: erlauben.
 5. **Karten drucken:** auf der Startseite „Karten drucken“ (oder fertig: `karten/karten-0001-0150.pdf`, 150 Karten, 21 je A4-Blatt).
-6. Gerät 1: **Aufladen** öffnen, Gerät 2: **Abbuchen** öffnen. Karte vor die Kamera halten (oder die Nummer eintippen), Betrag wählen, bestätigen.
+
+**Am Abend (ohne Internet)**
+
+Rechner mit der Ablage und die Geräte im selben WLAN (ein Router ohne Internet genügt). Ablage starten, App öffnen. Gerät 1: **Aufladen**, Gerät 2: **Abbuchen**. Karte vor die Kamera halten (oder Nummer eintippen), Betrag wählen, bestätigen.
+
+Es geht auch ganz ohne GitHub: Wer die Adresse der Ablage selbst im Browser öffnet, bekommt die Seiten direkt von dort.
+
+**Für den Betreiber des Repos:** GitHub Pages einschalten unter *Settings → Pages → Branch `main`, Ordner `/docs`*. Bei Änderungen an den Seiten in `docs/sw.js` die `VERSION` erhöhen.
 
 ## Was du wissen musst
 
 - Das Guthaben steht **nur im Rechner**, nicht auf der Karte. Der Rechner muss also die ganze Zeit laufen und im WLAN sein.
 - Alle Buchungen stehen in `daten/buchungen.jsonl` (eine Zeile je Buchung, wird nur angehängt). **Sicherung: diese Datei kopieren.** Über die Startseite gibt es sie auch als Tabelle (CSV).
 - Nichts wird doppelt gebucht, auch wenn man bei schlechtem WLAN zweimal tippt. Das Guthaben kann nie unter 0 € fallen.
-- Es gibt **keinen Schutz durch Passwörter**. Wer im WLAN ist, kann buchen. Darum das WLAN des Routers mit Passwort sichern und nur die Geräte der Bedienung hineinlassen.
+- Es gibt **keinen Schutz durch Passwörter**. Wer im WLAN ist, kann buchen (auch jede Webseite, die in einem Browser im WLAN offen ist). Darum das WLAN des Routers mit Passwort sichern und nur die Geräte der Bedienung hineinlassen.
 - Keine Stornofunktion. Eine Fehlbuchung gleicht man mit der Gegenbuchung aus (zu viel abgebucht → Aufladen, zu viel aufgeladen → Abbuchen).
 - Grenzen: höchstens 500 € je Buchung, 1.000 € je Karte.
-- Neue Version einspielen: Ordner ersetzen, den Ordner `daten` behalten.
+- Neue Version: Die App aktualisiert sich selbst, sobald das Gerät Internet hat. Die Ablage: Ordner ersetzen, den Ordner `daten` behalten.
 
 ## Dateien
 
 | Datei | Zweck |
 |---|---|
 | `server.mjs` | Ablage und Webserver in einer Datei (keine Abhängigkeiten) |
-| `app/` | die Seiten: Start, Aufladen, Abbuchen, Karten drucken |
+| `docs/` | die App (Seiten für GitHub Pages): Start, Aufladen, Abbuchen, Karten drucken, Ablage verbinden |
 | `daten/` | Buchungen und Zertifikat (entsteht beim ersten Start) |
 | `karten/` | fertiges PDF mit 150 Karten |
 | `tests/test.mjs` | automatische Prüfung (braucht Playwright, nur für Entwicklung) |

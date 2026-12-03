@@ -49,6 +49,8 @@ try {
   const c = await fetch(B + '/api/export.csv').then(x => x.text()); assert.ok(c.includes('Aufladung') && c.includes('Abbuchung')); ok(0, 'CSV-Export');
   const sicher = await fetch(B + '/%2e%2e/server.mjs'); assert.equal(sicher.status, 404); ok(0, 'kein Zugriff auf Dateien außerhalb von app/');
   assert.equal((await fetch(B + '/')).status, 200); ok(0, 'Startseite wird ausgeliefert');
+  const pf = await fetch(B + '/api/buchen', { method: 'OPTIONS', headers: { origin: 'https://x.github.io', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type', 'access-control-request-private-network': 'true' } });
+  assert.equal(pf.status, 204); assert.equal(pf.headers.get('access-control-allow-origin'), '*'); assert.equal(pf.headers.get('access-control-allow-private-network'), 'true'); assert.match(pf.headers.get('access-control-allow-headers'), /content-type/); ok(0, 'Vorabfrage von fremder Seite (GitHub Pages) wird erlaubt');
 
   console.log('Seiten');
   const { createRequire } = await import('node:module');
@@ -118,12 +120,46 @@ try {
   assert.equal(await p.textContent('#eCent'), '22,00 €'); ok(0, 'Verbindungsabbruch: danach genau einmal gebucht');
   await p.close();
 
+  // Seiten von einer anderen Adresse (wie GitHub Pages) und Ablage im WLAN
+  const { createServer } = await import('node:http');
+  const { readFileSync: lesen, existsSync: da } = await import('node:fs');
+  const PG = 18190;
+  const statisch = createServer((q, a) => { const f = join(HIER, 'docs', q.url === '/' ? 'index.html' : q.url.split('?')[0].slice(1)); if (!da(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.webmanifest') ? 'application/manifest+json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }); a.end(lesen(f)); });
+  await new Promise(o => statisch.listen(PG, '127.0.0.1', o));
+  const P = 'http://127.0.0.1:' + PG;
+  const kontext2 = await br.newContext({ viewport: { width: 400, height: 800 } });
+  p = await kontext2.newPage(); p.on('pageerror', e => fehler.push('pages: ' + e.message));
+  await p.goto(P + '/abbuchen.html');
+  await p.waitForURL('**/einrichten.html'); ok(0, 'ohne Ablage-Adresse: Weiterleitung zum Verbinden');
+  const norm = await p.evaluate(() => [ablageAdresse('192.168.0.20'), ablageAdresse(' 192.168.0.20:9000 '), ablageAdresse('http://10.0.0.5:8080/'), ablageAdresse('https://10.0.0.5'), ablageAdresse('')]);
+  assert.deepEqual(norm, ['https://192.168.0.20:8443', 'https://192.168.0.20:9000', 'http://10.0.0.5:8080', 'https://10.0.0.5:8443', '']); ok(0, 'Adresse wird richtig ergänzt');
+  await p.fill('#adr', '127.0.0.1:1'); await p.click('#pruefen');
+  await p.waitForSelector('#zert:not(.versteckt)'); assert.ok((await p.textContent('#meldung')).includes('Keine Verbindung')); ok(0, 'falsche Adresse: Hinweis mit Zertifikat-Tipp');
+  await p.fill('#adr', 'http://127.0.0.1:' + PH); await p.click('#pruefen');
+  await p.waitForSelector('#weiter:not(.versteckt)'); ok(0, 'richtige Adresse: verbunden');
+  await p.goto(P + '/aufladen.html');
+  await p.fill('#nummer', '31'); await p.click('#suchen'); await p.waitForSelector('#betrag:not(.versteckt)');
+  await p.click('[data-add="5"]'); await p.click('#ok'); await p.waitForSelector('#ergebnis:not(.versteckt)');
+  assert.equal(await p.textContent('#eCent'), '5,00 €'); ok(0, 'Aufladen von der fremden Adresse aus bucht in die Ablage');
+  assert.equal((await get('/api/karte?nr=GK-0031')).d.cent, 500); ok(0, 'Buchung liegt wirklich in der Ablage');
+  await p.goto(P + '/index.html'); await p.waitForFunction(() => document.getElementById('ablStatus').textContent.includes('verbunden'));
+  await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller || false, null, { timeout: 15000 }).catch(async () => { await p.reload(); });
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await kontext2.setOffline(true);
+  await p.reload(); assert.equal(await p.title(), 'Guthabenkasse einfach');
+  await p.goto(P + '/aufladen.html'); await p.waitForSelector('#scan'); ok(0, 'ohne Netz starten Start- und Aufladen-Seite aus dem Speicher');
+  await p.fill('#nummer', '31'); await p.click('#suchen');
+  await p.waitForFunction(() => document.getElementById('scanFehler').textContent.includes('Keine Verbindung')); ok(0, 'ohne Ablage: klare Meldung statt Hängen');
+  await kontext2.setOffline(false);
+  await p.goto(P + '/manifest.webmanifest'); assert.ok((await p.textContent('body')).includes('Guthabenkasse')); ok(0, 'App-Manifest vorhanden');
+  await p.close(); statisch.close();
+
   // Start
-  p = await seite('/index.html'); await p.waitForFunction(() => document.getElementById('zRest').textContent.includes('26,50'));
+  p = await seite('/index.html'); await p.waitForFunction(() => document.getElementById('zRest').textContent.includes('31,50'));
   ok(0, 'Startseite zeigt Summen'); await p.close();
   assert.deepEqual(fehler, []); ok(0, 'keine Fehler in den Seiten');
   await br.close();
   console.log('\nAlles in Ordnung (' + n + ' Prüfungen).');
 } catch (e) {
   console.error('\nFEHLER:', e.message); process.exitCode = 1;
-} finally { if (br) await br.close().catch(() => {}); await stoppen(); rmSync(daten, { recursive: true, force: true }); }
+} finally { if (br) await br.close().catch(() => {}); await stoppen(); rmSync(daten, { recursive: true, force: true }); process.exit(process.exitCode || 0); }

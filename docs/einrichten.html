@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ablage verbinden</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f6b45"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="stil.css"></head>
+<body>
+<header class="neutral"><h1>Ablage verbinden</h1><a href="index.html" id="zumStart" class="versteckt">Start</a></header>
+<main>
+<p>Hier trägst du <b>einmal</b> ein, auf welchem Rechner die Ablage läuft. Die Adresse steht im Fenster des Programms, zum Beispiel <b>192.168.0.20</b>. Das Gerät muss im selben WLAN sein.</p>
+<div class="eingabe"><input id="adr" inputmode="url" placeholder="192.168.0.20" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="zweit" id="pruefen">Prüfen</button></div>
+<p id="meldung" class="klein" style="min-height:3em;margin-top:12px"></p>
+<p id="zert" class="banner versteckt"></p>
+<a class="kachel versteckt" id="weiter" href="index.html" style="text-align:center"><b>Weiter</b><span>Die Ablage ist verbunden.</span></a>
+<p class="klein">Gespeichert wird die Adresse nur auf diesem Gerät.</p>
+</main>
+<script src="gemeinsam.js"></script>
+<script>
+var $=function(i){return document.getElementById(i);};
+$('adr').value=gespeicherteAblage().replace(/^https?:\/\//,'').replace(/:8443$/,'');
+if(gespeicherteAblage()) $('zumStart').classList.remove('versteckt');
+function pruefen(){
+  var b=ablageAdresse($('adr').value);
+  if(!b){ $('meldung').textContent='Bitte die Adresse des Rechners eintragen.'; return; }
+  $('meldung').textContent='Wird geprüft …'; $('zert').classList.add('versteckt'); $('weiter').classList.add('versteckt');
+  var ac=new AbortController(), t=setTimeout(function(){ ac.abort(); },8000);
+  fetch(b+'/api/info',{signal:ac.signal}).then(function(r){ return r.json(); }).then(function(j){
+    clearTimeout(t);
+    if(!j||!j.port_http) throw 0;
+    ablageSpeichern(b); $('meldung').textContent='Verbunden ✔  ('+b+')';
+    $('weiter').classList.remove('versteckt'); $('zumStart').classList.remove('versteckt');
+  }).catch(function(){
+    clearTimeout(t);
+    $('meldung').textContent='Keine Verbindung zu '+b+'.';
+    $('zert').innerHTML='Meist hilft das: <br>1. Läuft das Programm auf dem Rechner, und ist dieses Gerät im selben WLAN?<br>2. <a href="'+b+'" target="_blank" rel="noopener">Diese Adresse in einem neuen Tab öffnen</a>, die Sicherheitswarnung bestätigen („Erweitert“ → „Trotzdem fortfahren“) und dann hier noch einmal auf Prüfen tippen.';
+    $('zert').classList.remove('versteckt');
+  });
+}
+$('pruefen').onclick=pruefen;
+$('adr').addEventListener('keydown',function(e){ if(e.key==='Enter') pruefen(); });
+</script>
+</body></html>

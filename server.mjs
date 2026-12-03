@@ -89,10 +89,18 @@ function csv() {
 }
 
 // ---------------------------------------------------------------- HTTP
-const TYPEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const TYPEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
+// Die Seiten dürfen auch von GitHub Pages kommen und die Ablage im WLAN ansprechen.
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': 'content-type',
+  'access-control-allow-private-network': 'true',
+  'access-control-max-age': '600',
+};
 function senden(res, code, typ, inhalt, extra) {
-  res.writeHead(code, { 'content-type': typ, 'cache-control': 'no-store', ...(extra || {}) });
+  res.writeHead(code, { 'content-type': typ, 'cache-control': 'no-store', ...CORS, ...(extra || {}) });
   res.end(inhalt);
 }
 function json(res, code, obj) { senden(res, code, 'application/json; charset=utf-8', JSON.stringify(obj)); }
@@ -110,6 +118,7 @@ async function anfrage(req, res) {
   try {
     const url = new URL(req.url, 'http://x');
     const pfad = decodeURIComponent(url.pathname);
+    if (req.method === 'OPTIONS') return senden(res, 204, 'text/plain', '');
     if (pfad === '/api/karte' && req.method === 'GET') {
       const k = String(url.searchParams.get('nr') || '').trim().toUpperCase();
       if (!KARTE.test(k)) return json(res, 400, { fehler: 'Das ist keine Karte dieser Kasse.' });
@@ -126,8 +135,8 @@ async function anfrage(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { fehler: 'Nicht erlaubt.' });
     // Seiten
     let datei = pfad === '/' ? '/index.html' : pfad;
-    const voll = normalize(join(HIER, 'app', datei));
-    if (!voll.startsWith(join(HIER, 'app')) || !existsSync(voll)) return senden(res, 404, 'text/plain; charset=utf-8', 'Nicht gefunden');
+    const voll = normalize(join(HIER, 'docs', datei));
+    if (!voll.startsWith(join(HIER, 'docs')) || !existsSync(voll)) return senden(res, 404, 'text/plain; charset=utf-8', 'Nicht gefunden');
     return senden(res, 200, TYPEN[extname(voll)] || 'application/octet-stream', req.method === 'HEAD' ? '' : readFileSync(voll));
   } catch (e) {
     json(res, 500, { fehler: 'Fehler in der Ablage.' });
