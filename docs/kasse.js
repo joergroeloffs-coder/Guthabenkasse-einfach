@@ -3,7 +3,7 @@
 (function(){
   var MODUS=window.MODUS, AUF=MODUS==='auf';
   var $=function(i){return document.getElementById(i);};
-  var schritt='scan', karte=null, kartenNr='', stand=0, betrag=0, buchId=null, weiter=null, art='';   // art: '', 'schnell' oder 'ziffern'
+  var schritt='scan', karte=null, stand=0, betrag=0, buchId=null, weiter=null, art='';   // art: '', 'schnell' oder 'ziffern'
   var video=$('video'), leinwand=document.createElement('canvas'), ctx=leinwand.getContext('2d',{willReadFrequently:true});
   var strom=null, laeuft=false, letzterCode='', letzteZeit=0;
 
@@ -48,22 +48,16 @@
     letzterCode=text; letzteZeit=jetzt;
     nummerErkannt(text);
   }
-  /* Der Code einer Karte: GK- und 8 Zeichen (ohne 0 O 1 I L). Mit oder ohne Strich und Leerzeichen eintippbar. */
-  function codeAus(text){
-    var s=String(text).toUpperCase().replace(/[^A-Z0-9]/g,'');
-    if(s.length===10&&s.indexOf('GK')===0) s=s.slice(2);
-    return /^[A-HJKMNP-Z2-9]{8}$/.test(s)?'GK-'+s:null;
-  }
   function nummerErkannt(text){
-    var c=codeAus(text);
-    if(!c){ $('scanFehler').textContent='Das ist keine Karte dieser Kasse.'; return; }
+    var t=String(text).trim().toUpperCase();
+    if(!/^GK-\d{3,6}$/.test(t)){ $('scanFehler').textContent='Das ist keine Karte dieser Kasse.'; return; }
     if(navigator.vibrate) navigator.vibrate(80);
-    laden(c);
+    laden(t);
   }
   $('suchen').onclick=function(){
-    if(!$('nummer').value.trim()){ $('scanFehler').textContent='Bitte den Code der Karte eintippen.'; return; }
-    if(!codeAus($('nummer').value)){ $('scanFehler').textContent='Der Code hat 8 Zeichen (ohne 0, O, 1, I, L).'; return; }
-    nummerErkannt($('nummer').value);
+    var z=$('nummer').value.replace(/\D/g,'');
+    if(!z){ $('scanFehler').textContent='Bitte die Nummer der Karte eintippen.'; return; }
+    nummerErkannt('GK-'+('0000'+z).slice(-Math.max(4,z.length)));
   };
   $('nummer').addEventListener('keydown',function(e){ if(e.key==='Enter') $('suchen').click(); });
 
@@ -72,8 +66,8 @@
     $('scanFehler').textContent='Karte wird geladen …';
     api('/api/karte?nr='+encodeURIComponent(k)).then(function(r){
       if(r.status!==200){ $('scanFehler').textContent=r.daten.fehler||'Fehler.'; return; }
-      karte=r.daten.karte; kartenNr=r.daten.nr; stand=r.daten.cent; betrag=0; art=''; buchId=null;
-      $('kNr').textContent='Karte '+kartenNr;
+      karte=r.daten.karte; stand=r.daten.cent; betrag=0; art=''; buchId=null;
+      $('kNr').textContent='Karte '+karte.replace('GK-','');
       $('kStand').textContent=euro(stand);
       anzeigen(); zeige('betrag');
     }).catch(function(){ $('scanFehler').textContent='Keine Verbindung zur Ablage. Ist das WLAN an?'; });
@@ -116,7 +110,7 @@
   function ergebnis(gut,d){
     var e=$('ergebnisBox'); e.classList.toggle('fehler',!gut);
     $('eTitel').textContent=AUF?'Aufgeladen ✔':'Abgebucht ✔';
-    $('eKarte').textContent='Karte '+kartenNr;
+    $('eKarte').textContent='Karte '+karte.replace('GK-','');
     $('eCent').textContent=euro(d.cent);
     zeige('ergebnis');
     clearTimeout(weiter); weiter=setTimeout(function(){ if(schritt==='ergebnis') zeige('scan'); },4000);

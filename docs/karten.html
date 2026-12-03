@@ -3,73 +3,56 @@
 <title>Karten drucken</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f6b45"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="stil.css">
 <style>
-.blatt{display:grid;grid-template-columns:repeat(3,63.5mm);grid-auto-rows:38.1mm;gap:0 2.5mm;justify-content:center;margin:12px auto}
-.k{width:63.5mm;height:38.1mm;border:.3mm dashed #999;display:flex;align-items:center;gap:3mm;padding:3mm;background:#fff;break-inside:avoid;overflow:hidden}
-.k .q{width:29mm;height:29mm;flex:none}
+.blatt{display:grid;grid-template-columns:repeat(2,80mm);grid-auto-rows:50mm;gap:4mm;justify-content:center;margin:12px auto}
+.k{width:80mm;height:50mm;border:.3mm solid #888;border-radius:3mm;display:flex;align-items:center;gap:4mm;padding:5mm 6mm;background:#fff;break-inside:avoid;overflow:hidden}
+.k .q{width:38mm;height:38mm;flex:none}
 .k .q svg{width:100%;height:100%;display:block}
-.k .t{flex:1;text-align:center;color:#000}
-.k .t small{display:block;font-size:3.2mm;letter-spacing:.2mm}
-.k .t b{display:block;font-size:9mm;line-height:1.15}
-.k .t i{display:block;font-style:normal;font-size:3mm;letter-spacing:.25mm;margin-top:1mm;font-family:ui-monospace,Consolas,monospace}
+.k .t{flex:1;min-width:0;text-align:center;color:#000}
+.k .t small{display:block;font-size:3mm;letter-spacing:.1mm}
+.k .t b{display:block;font-size:9.5mm;line-height:1.15}
 .steuer{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
 .steuer label{display:block;font-size:.85rem;color:var(--grau)}
 .steuer input{font:inherit;font-size:1.2rem;width:6em;padding:8px;border:2px solid var(--rand);border-radius:10px}
 @media print{
-  @page{size:A4;margin:15.1mm 0 0 0}
+  @page{size:A4;margin:15mm 0 0 0}
   header,.steuer,.nodruck{display:none!important}
   html,body{background:#fff}
   main{max-width:none;padding:0;margin:0}
-  .blatt{margin:0;gap:0 2.5mm}
-  .k{border-color:#bbb}
+  .blatt{margin:0}
+  .k{border-color:#999}
 }
 </style></head>
 <body>
 <header class="neutral nodruck"><h1>Karten drucken</h1><a href="index.html">Start</a></header>
 <main>
 <div class="nodruck">
-<div id="fehler" class="banner versteckt"></div>
-<div id="bedienung">
 <div class="steuer">
-  <div><label for="von">von Nr.</label><input id="von" type="number" min="1" value="1"></div>
-  <div><label for="bis">bis Nr.</label><input id="bis" type="number" min="1" value="150"></div>
+  <div><label for="von">von Nummer</label><input id="von" type="number" min="1" value="1"></div>
+  <div><label for="bis">bis Nummer</label><input id="bis" type="number" min="1" value="150"></div>
   <button class="gross" id="druck" style="width:auto;margin:0;padding:12px 20px">Drucken</button>
 </div>
-<p class="klein">Drucken auf A4, Größe „100 %“ / „Tatsächliche Größe“, ohne Kopf- und Fußzeilen. 21 Karten je Blatt (Format 63,5 × 38,1 mm, wie bei Etikettenbögen), sonst mit Schere an den Strichen schneiden.</p>
-<p class="klein"><b>Die Codes sind geheim.</b> Wer den Code kennt, kann das Guthaben ausgeben. Unbenutzte Karten deshalb verwahren und nicht herumliegen lassen. Jede Ablage hat eigene Codes, also keine Karten von einer anderen Ablage verwenden.</p>
-<div class="steuer"><div><label for="mehr">weitere Karten anlegen</label><input id="mehr" type="number" min="1" max="500" value="50"></div><button class="zweit" id="mehrKnopf">Anlegen</button><span class="klein" id="anzahl"></span></div>
-</div>
+<p class="klein">Drucken auf A4 (am besten 160 g/m² oder fester), Größe „100 %“ / „Tatsächliche Größe“, ohne Kopf- und Fußzeilen. 10 Karten je Blatt, jede 80 × 50 mm mit abgerundetem Rahmen.</p>
+<p class="klein"><b>Laminieren:</b> Karten entlang des Rahmens ausschneiden, einzeln in eine Laminiertasche <b>60 × 90 mm</b> („Visitenkarte“) schieben, laminieren und rundherum etwa 2 mm Folie stehen lassen. Das hält Wasser und Bier aus. Besser matte Folie nehmen (blendet beim Scannen weniger).</p>
+<p class="klein">Die Karten sind <b>nur nummeriert</b> und überall gleich: Eine Karte funktioniert in jeder Ablage dieser Kasse, auch bei anderen.</p>
 </div>
 <div class="blatt" id="blatt"></div>
 </main>
 <script src="qr.js"></script>
 <script>
-var karten=[];
-function $(i){return document.getElementById(i);}
 function zeichne(){
-  var von=Math.max(1,parseInt($('von').value,10)||1), bis=Math.max(von,parseInt($('bis').value,10)||von), h='';
-  karten.forEach(function(k){
-    if(k.nr<von||k.nr>bis) return;
-    var c=k.code.slice(3);
-    h+='<div class="k"><div class="q">'+qrSvg(k.code)+'</div><div class="t"><small>Guthabenkarte</small><b>'+k.nr+'</b><i>'+c.slice(0,4)+'-'+c.slice(4)+'</i></div></div>';
-  });
-  $('blatt').innerHTML=h;
-  $('anzahl').textContent=karten.length+' Karten angelegt';
+  var von=Math.max(1,parseInt(document.getElementById('von').value,10)||1);
+  var bis=Math.min(999999,Math.max(von,parseInt(document.getElementById('bis').value,10)||von));
+  if(bis-von>999) bis=von+999;
+  var h='';
+  for(var n=von;n<=bis;n++){
+    var z=('0000'+n).slice(-Math.max(4,String(n).length));
+    h+='<div class="k"><div class="q">'+qrSvg('GK-'+z)+'</div><div class="t"><small>Guthabenkarte</small><b>'+z+'</b></div></div>';
+  }
+  document.getElementById('blatt').innerHTML=h;
 }
-function setze(liste){
-  karten=liste; var max=liste.reduce(function(m,k){return Math.max(m,k.nr);},0);
-  if(!+$('bis').dataset.gesetzt){ $('bis').value=max; $('bis').dataset.gesetzt='1'; }
-  $('bedienung').classList.remove('versteckt'); zeichne();
-}
-function fehler(t){ $('fehler').innerHTML=t; $('fehler').classList.remove('versteckt'); $('bedienung').classList.add('versteckt'); }
-/* Die Codes gibt die Ablage nur an ihre eigene Seite am Rechner heraus. */
-fetch('/api/karten').then(function(r){ return r.ok?r.json():Promise.reject(r.status); }).then(setze).catch(function(){
-  fehler('Die Karten werden <b>am Rechner der Ablage</b> gedruckt, nicht auf dem Handy. Dort im Browser <b>http://localhost:8080/karten.html</b> öffnen (die Adresse steht auch im Fenster des Programms).');
-});
-$('von').oninput=zeichne; $('bis').oninput=zeichne;
-$('druck').onclick=function(){ window.print(); };
-$('mehrKnopf').onclick=function(){
-  var n=parseInt($('mehr').value,10); if(!(n>=1&&n<=500)) return;
-  fetch('/api/karten-mehr',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({anzahl:n})}).then(function(r){ return r.json(); }).then(function(l){ $('bis').dataset.gesetzt=''; setze(l); });
-};
+document.getElementById('von').oninput=zeichne;
+document.getElementById('bis').oninput=zeichne;
+document.getElementById('druck').onclick=function(){ window.print(); };
+zeichne();
 </script>
 </body></html>
