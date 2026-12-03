@@ -31,7 +31,7 @@ button{font:inherit;cursor:pointer}
 #bild .meldung{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;padding:20px}
 .eingabe{display:flex;gap:8px;margin-top:14px;align-items:center}
 .eingabe .gk{font-weight:700;color:var(--grau)}
-.eingabe input{flex:1;min-width:0;font:inherit;font-size:1.3rem;padding:12px;border:2px solid var(--rand);border-radius:12px;letter-spacing:.1em}
+.eingabe input{flex:1;min-width:0;font:inherit;font-size:1.3rem;padding:12px;border:2px solid var(--rand);border-radius:12px;letter-spacing:.1em;text-transform:uppercase}
 .stand{text-align:center;margin:6px 0 14px}
 .stand .nr{color:var(--grau)}
 .stand .cent{font-size:2.6rem;font-weight:800}

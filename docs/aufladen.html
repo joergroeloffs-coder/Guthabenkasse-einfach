@@ -9,7 +9,8 @@
 <section id="scan">
   <div id="bild"><video id="video" muted playsinline></video><div class="rahmen"></div><div class="meldung versteckt" id="meldung"></div></div>
   <p class="klein" style="text-align:center">Karte vor die Kamera halten.</p>
-  <div class="eingabe"><span class="gk">GK-</span><input id="nummer" inputmode="numeric" placeholder="Nummer" autocomplete="off"><button class="zweit" id="suchen">Suchen</button></div>
+  <p class="klein" style="text-align:center;margin:10px 0 0">Geht die Kamera nicht: den Code unter dem QR-Code eintippen.</p>
+  <div class="eingabe"><input id="nummer" placeholder="Code, z. B. K7Q3-9XMD" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14"><button class="zweit" id="suchen">Suchen</button></div>
   <p id="scanFehler" class="klein" style="color:var(--rot);min-height:1.4em"></p>
 </section>
 

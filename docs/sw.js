@@ -1,6 +1,6 @@
 /* Merkt sich die Seiten, damit sie ohne Internet starten. Die Ablage selbst wird nie zwischengespeichert.
    Bei jeder Änderung an den Seiten VERSION erhöhen. */
-var VERSION='1';
+var VERSION='2';
 var NAME='gk-einfach-'+VERSION;
 var DATEIEN=['./','index.html','aufladen.html','abbuchen.html','karten.html','einrichten.html','stil.css','gemeinsam.js','kasse.js','jsqr.js','qr.js','favicon.svg','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){

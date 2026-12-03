@@ -10,7 +10,8 @@ import https from 'node:https';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname, normalize } from 'node:path';
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, openSync, fsyncSync, closeSync, constants } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, openSync, fsyncSync, closeSync, renameSync, constants } from 'node:fs';
+import { randomInt } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
@@ -20,7 +21,11 @@ const PORT_HTTPS = +(process.env.GK_PORT_HTTPS || 8443);
 const HTTPS_AN = process.env.GK_HTTPS !== '0';
 const MAX_BETRAG = 50000;            // 500,00 € je Buchung
 const MAX_GUTHABEN = 100000;         // 1.000,00 € je Karte
-const KARTE = /^GK-\d{3,6}$/;
+const CODE_ZEICHEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';        // ohne 0, O, 1, I, L: nichts zu verwechseln
+const KARTE = /^GK-[A-HJKMNP-Z2-9]{8}$/;                        // Code einer Karte, 31^8 Möglichkeiten
+const FEHLER_MAX = +(process.env.GK_FEHLER_MAX || 5);          // so viele unbekannte Karten, dann Sperre
+const SPERRE_SEK = +(process.env.GK_SPERRE_SEK || 30);         // erste Sperre, jede weitere doppelt so lang (höchstens 15 Minuten)
+const ANZAHL_KARTEN = +(process.env.GK_KARTEN || 150);
 const ID = /^[A-Za-z0-9_-]{6,40}$/;
 
 mkdirSync(DATEN, { recursive: true });
@@ -45,6 +50,60 @@ if (existsSync(DATEI)) {
   }
 }
 
+// ---------------------------------------------------------------- Karten
+// Jede Karte hat eine laufende Nummer (nur zum Anschauen) und einen geheimen Code (steht im QR-Code).
+// Nur Karten aus daten/karten.json sind gültig. Der Code lässt sich nicht erraten.
+const KARTEN_DATEI = join(DATEN, 'karten.json');
+let karten = [];                     // [{ nr, code }]
+const codeNr = new Map();            // Code -> Nr
+function neuerCode() {
+  let c = '';
+  for (let i = 0; i < 8; i++) c += CODE_ZEICHEN[randomInt(CODE_ZEICHEN.length)];
+  return 'GK-' + c;
+}
+function kartenSpeichern() {
+  const tmp = KARTEN_DATEI + '.tmp';
+  writeFileSync(tmp, JSON.stringify(karten));
+  renameSync(tmp, KARTEN_DATEI);
+}
+function kartenAnlegen(n) {
+  let nr = karten.reduce((m, k) => Math.max(m, k.nr), 0);
+  for (let i = 0; i < n; i++) {
+    let code; do { code = neuerCode(); } while (codeNr.has(code));
+    karten.push({ nr: ++nr, code }); codeNr.set(code, nr);
+  }
+  kartenSpeichern();
+}
+if (existsSync(KARTEN_DATEI)) { karten = JSON.parse(readFileSync(KARTEN_DATEI, 'utf8')); for (const k of karten) codeNr.set(k.code, k.nr); }
+else kartenAnlegen(ANZAHL_KARTEN);
+
+// ---------------------------------------------------------------- Fehlversuche
+// Wer fünfmal eine unbekannte Karte vorzeigt, wird kurz gesperrt (je Gerät). Das macht Raten sinnlos.
+const versuche = new Map();          // Adresse des Geräts -> { fehler, erster, sperren, bis, zuletzt }
+function geraet(req) { return String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, ''); }
+function sperrSekunden(a) { const v = versuche.get(a); return v && v.bis > Date.now() ? Math.ceil((v.bis - Date.now()) / 1000) : 0; }
+function fehlversuch(a) {
+  const jetzt = Date.now();
+  let v = versuche.get(a);
+  if (!v) { if (versuche.size > 2000) versuche.clear(); v = { fehler: 0, erster: jetzt, sperren: 0, bis: 0, zuletzt: jetzt }; versuche.set(a, v); }
+  if (jetzt - v.erster > 10 * 60 * 1000) { v.fehler = 0; v.erster = jetzt; }          // alte Fehlversuche verfallen
+  if (jetzt - v.zuletzt > 60 * 60 * 1000) v.sperren = 0;
+  v.zuletzt = jetzt; v.fehler++;
+  if (v.fehler >= FEHLER_MAX) { v.sperren++; v.fehler = 0; v.erster = jetzt; v.bis = jetzt + Math.min(900, SPERRE_SEK * 2 ** (v.sperren - 1)) * 1000; }
+}
+function sperreAntwort(sek) { return [429, { fehler: 'Zu viele unbekannte Karten. Bitte ' + sek + ' Sekunden warten.', warten: sek }]; }
+const UNBEKANNT = [404, { fehler: 'Diese Karte kenne ich nicht.' }];
+
+// Nur am Rechner der Ablage selbst, und nur von dessen eigener Seite (nicht von fremden Webseiten).
+export function istLokal(req) {
+  const a = geraet(req);
+  const eigene = ['127.0.0.1', '::1', ...lanAdressen()];
+  if (!eigene.includes(a)) return false;
+  const o = req.headers && req.headers.origin;
+  if (!o) return true;
+  try { return new URL(o).host === req.headers.host; } catch (e) { return false; }
+}
+
 function anhaengen(b) {
   const fd = openSync(DATEI, constants.O_APPEND | constants.O_CREAT | constants.O_WRONLY);
   try { appendFileSync(fd, JSON.stringify(b) + '\n'); fsyncSync(fd); } finally { closeSync(fd); }
@@ -52,15 +111,25 @@ function anhaengen(b) {
 
 function kartenInfo(k) {
   const meine = buchungen.filter(b => b.k === k).slice(-5).reverse().map(b => ({ c: b.c, t: b.t }));
-  return { karte: k, cent: guthaben.get(k) || 0, letzte: meine };
+  return { karte: k, nr: codeNr.get(k), cent: guthaben.get(k) || 0, letzte: meine };
 }
 
-function buchen(d) {
+function nachschlagen(a, code) {
+  const k = String(code || '').trim().toUpperCase();
+  if (!KARTE.test(k)) return [400, { fehler: 'Das ist keine Karte dieser Kasse.' }];
+  const sek = sperrSekunden(a); if (sek) return sperreAntwort(sek);
+  if (!codeNr.has(k)) { fehlversuch(a); return UNBEKANNT; }
+  return [200, kartenInfo(k)];
+}
+
+function buchen(d, a) {
   const k = String(d.karte || '').trim().toUpperCase();
   const id = String(d.id || '');
   const art = d.art;
   const betrag = d.cent;
   if (!KARTE.test(k)) return [400, { fehler: 'Das ist keine Karte dieser Kasse.' }];
+  const sek = sperrSekunden(a); if (sek) return sperreAntwort(sek);
+  if (!codeNr.has(k)) { fehlversuch(a); return UNBEKANNT; }
   if (!ID.test(id)) return [400, { fehler: 'Unlesbare Anfrage.' }];
   if (art !== 'auf' && art !== 'ab') return [400, { fehler: 'Unbekannte Buchung.' }];
   if (!Number.isInteger(betrag) || betrag <= 0 || betrag > MAX_BETRAG) return [400, { fehler: 'Der Betrag stimmt nicht (höchstens ' + (MAX_BETRAG / 100) + ' €).' }];
@@ -83,8 +152,8 @@ function summe() {
 }
 
 function csv() {
-  const z = ['Zeit;Karte;Betrag in Euro;Art;Gerät'];
-  for (const b of buchungen) z.push([b.t, b.k, (b.c / 100).toFixed(2).replace('.', ','), b.c > 0 ? 'Aufladung' : 'Abbuchung', (b.g || '').replace(/;/g, ',')].join(';'));
+  const z = ['Zeit;Karte Nr.;Betrag in Euro;Art;Gerät'];
+  for (const b of buchungen) z.push([b.t, codeNr.get(b.k) || '', (b.c / 100).toFixed(2).replace('.', ','), b.c > 0 ? 'Aufladung' : 'Abbuchung', (b.g || '').replace(/;/g, ',')].join(';'));
   return '\ufeff' + z.join('\r\n') + '\r\n';
 }
 
@@ -99,11 +168,11 @@ const CORS = {
   'access-control-allow-private-network': 'true',
   'access-control-max-age': '600',
 };
-function senden(res, code, typ, inhalt, extra) {
-  res.writeHead(code, { 'content-type': typ, 'cache-control': 'no-store', ...CORS, ...(extra || {}) });
+function senden(res, code, typ, inhalt, extra, ohneCors) {
+  res.writeHead(code, { 'content-type': typ, 'cache-control': 'no-store', ...(ohneCors ? {} : CORS), ...(extra || {}) });
   res.end(inhalt);
 }
-function json(res, code, obj) { senden(res, code, 'application/json; charset=utf-8', JSON.stringify(obj)); }
+function json(res, code, obj, ohneCors) { senden(res, code, 'application/json; charset=utf-8', JSON.stringify(obj), null, ohneCors); }
 
 function koerper(req) {
   return new Promise((ok, nein) => {
@@ -120,13 +189,23 @@ async function anfrage(req, res) {
     const pfad = decodeURIComponent(url.pathname);
     if (req.method === 'OPTIONS') return senden(res, 204, 'text/plain', '');
     if (pfad === '/api/karte' && req.method === 'GET') {
-      const k = String(url.searchParams.get('nr') || '').trim().toUpperCase();
-      if (!KARTE.test(k)) return json(res, 400, { fehler: 'Das ist keine Karte dieser Kasse.' });
-      return json(res, 200, kartenInfo(k));
+      const [code, antwort] = nachschlagen(geraet(req), url.searchParams.get('nr'));
+      return json(res, code, antwort);
+    }
+    if (pfad === '/api/karten' && req.method === 'GET') {
+      if (!istLokal(req)) return json(res, 403, { fehler: 'Die Karten gibt es nur am Rechner der Ablage.' }, true);
+      return json(res, 200, karten, true);
+    }
+    if (pfad === '/api/karten-mehr' && req.method === 'POST') {
+      if (!istLokal(req)) return json(res, 403, { fehler: 'Das geht nur am Rechner der Ablage.' }, true);
+      let d; try { d = JSON.parse(await koerper(req)); } catch (e) { return json(res, 400, { fehler: 'Unlesbare Anfrage.' }, true); }
+      const n = d && d.anzahl;
+      if (!Number.isInteger(n) || n < 1 || n > 500) return json(res, 400, { fehler: 'Bitte 1 bis 500 Karten.' }, true);
+      kartenAnlegen(n); return json(res, 200, karten, true);
     }
     if (pfad === '/api/buchen' && req.method === 'POST') {
       let d; try { d = JSON.parse(await koerper(req)); } catch (e) { return json(res, 400, { fehler: 'Unlesbare Anfrage.' }); }
-      const [code, antwort] = buchen(d || {});
+      const [code, antwort] = buchen(d || {}, geraet(req));
       return json(res, code, antwort);
     }
     if (pfad === '/api/summe') return json(res, 200, summe());
@@ -188,12 +267,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   starten().then(({ hinweis }) => {
     const ips = lanAdressen();
     console.log('\n=== Guthabenkasse einfach – bereit ===');
-    console.log('Daten: ' + DATEN + '   (' + buchungen.length + ' Buchungen)\n');
+    console.log('Daten: ' + DATEN + '   (' + buchungen.length + ' Buchungen, ' + karten.length + ' Karten)\n');
     console.log('Auf den Handys und Tablets diese Adresse öffnen:');
     for (const ip of ips) console.log('   ' + (httpsServer ? 'https://' + ip + ':' + PORT_HTTPS : 'http://' + ip + ':' + PORT_HTTP));
     if (!ips.length) console.log('   (keine Netzwerkadresse gefunden – ist der Rechner im WLAN?)');
     if (httpsServer) console.log('\nBeim ersten Öffnen kommt eine Sicherheitswarnung: „Erweitert“ → „Trotzdem fortfahren“. Das ist nötig, damit die Kamera geht.');
     if (hinweis) console.log('\n' + hinweis);
+    console.log('\nKarten drucken (nur hier am Rechner): http://localhost:' + PORT_HTTP + '/karten.html');
     console.log('\nBeenden: dieses Fenster schließen oder Strg+C.\n');
   }).catch(e => { console.error('Start nicht möglich: ' + e.message + '\nLäuft das Programm schon in einem anderen Fenster?'); process.exit(1); });
 }
