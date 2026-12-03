@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guthabenkasse einfach</title><link rel="stylesheet" href="stil.css"></head>
+<body>
+<header class="neutral"><h1>Guthabenkasse</h1></header>
+<main>
+<div id="hinweis"></div>
+<a class="kachel auf" href="aufladen.html"><b>Aufladen</b><span>Gast gibt Geld, Karte bekommt Guthaben.</span></a>
+<a class="kachel ab" href="abbuchen.html"><b>Abbuchen</b><span>Gast bestellt, Betrag wird von der Karte abgezogen.</span></a>
+<a class="kachel" href="karten.html"><b>Karten drucken</b><span>QR-Karten zum Ausdrucken und Ausschneiden.</span></a>
+<div class="zahlen">
+  <div><small>Aufgeladen</small><strong id="zAuf">–</strong></div>
+  <div><small>Abgebucht</small><strong id="zAb">–</strong></div>
+  <div><small>Noch auf den Karten</small><strong id="zRest">–</strong></div>
+  <div><small>Karten im Spiel</small><strong id="zKarten">–</strong></div>
+</div>
+<p class="klein"><a href="/api/export.csv">Alle Buchungen als Tabelle laden (CSV)</a></p>
+</main>
+<script src="gemeinsam.js"></script>
+<script>
+httpsHinweis(document.getElementById('hinweis'));
+function lade(){
+  api('/api/summe').then(function(r){
+    var d=r.daten;
+    zAuf.textContent=euro(d.aufgeladen); zAb.textContent=euro(d.abgebucht); zRest.textContent=euro(d.rest); zKarten.textContent=d.karten;
+  }).catch(function(){});
+}
+lade(); setInterval(lade,5000);
+</script>
+</body></html>

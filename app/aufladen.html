@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aufladen</title><link rel="stylesheet" href="stil.css"></head>
+<body class="auf">
+<header class="auf"><h1>Aufladen</h1><a href="index.html">Start</a></header>
+<main>
+<div id="hinweis"></div>
+
+<section id="scan">
+  <div id="bild"><video id="video" muted playsinline></video><div class="rahmen"></div><div class="meldung versteckt" id="meldung"></div></div>
+  <p class="klein" style="text-align:center">Karte vor die Kamera halten.</p>
+  <div class="eingabe"><span class="gk">GK-</span><input id="nummer" inputmode="numeric" placeholder="Nummer" autocomplete="off"><button class="zweit" id="suchen">Suchen</button></div>
+  <p id="scanFehler" class="klein" style="color:var(--rot);min-height:1.4em"></p>
+</section>
+
+<section id="betrag" class="versteckt">
+  <div class="stand"><div class="nr" id="kNr"></div><div>Guthaben</div><div class="cent" id="kStand"></div></div>
+  <div class="betrag" id="betragAnz">0,00 €</div>
+  <div class="schnell"><button data-add="5">+5 €</button><button data-add="10">+10 €</button><button data-add="20">+20 €</button><button data-add="50">+50 €</button></div>
+  <div class="tasten">
+    <button data-ziffer="1">1</button><button data-ziffer="2">2</button><button data-ziffer="3">3</button>
+    <button data-ziffer="4">4</button><button data-ziffer="5">5</button><button data-ziffer="6">6</button>
+    <button data-ziffer="7">7</button><button data-ziffer="8">8</button><button data-ziffer="9">9</button>
+    <button id="loeschen">C</button><button data-ziffer="0">0</button><button id="zurueck">⌫</button>
+  </div>
+  <p id="zuwenig" class="klein versteckt" style="color:var(--rot);text-align:center">Das Guthaben reicht dafür nicht.</p>
+  <p id="neu" class="klein" style="text-align:center;min-height:1.4em"></p>
+  <p id="fehlerBuchen" class="klein" style="color:var(--rot);text-align:center"></p>
+  <button class="gross" id="ok" disabled>Aufladen</button>
+  <button class="zweit" id="abbrechen" style="width:100%;margin-top:10px">Abbrechen</button>
+</section>
+
+<section id="ergebnis" class="versteckt">
+  <div class="ergebnis" id="ergebnisBox"><h2 id="eTitel"></h2><div id="eKarte"></div><div>Neues Guthaben</div><div class="cent" id="eCent"></div></div>
+  <button class="gross" id="naechste">Nächste Karte</button>
+</section>
+</main>
+<script>window.MODUS='auf';</script>
+<script src="jsqr.js"></script><script src="gemeinsam.js"></script><script src="kasse.js"></script>
+</body></html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karten drucken</title>
+<link rel="stylesheet" href="stil.css">
+<style>
+.blatt{display:grid;grid-template-columns:repeat(3,63.5mm);grid-auto-rows:38.1mm;gap:0 2.5mm;justify-content:center;margin:12px auto}
+.k{width:63.5mm;height:38.1mm;border:.3mm dashed #999;display:flex;align-items:center;gap:3mm;padding:3mm;background:#fff;break-inside:avoid;overflow:hidden}
+.k .q{width:29mm;height:29mm;flex:none}
+.k .q svg{width:100%;height:100%;display:block}
+.k .t{flex:1;text-align:center;color:#000}
+.k .t small{display:block;font-size:3.4mm;letter-spacing:.2mm}
+.k .t b{display:block;font-size:9mm;line-height:1.1}
+.steuer{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
+.steuer label{display:block;font-size:.85rem;color:var(--grau)}
+.steuer input{font:inherit;font-size:1.2rem;width:6em;padding:8px;border:2px solid var(--rand);border-radius:10px}
+@media print{
+  @page{size:A4;margin:15.1mm 0 0 0}
+  header,.steuer,.nodruck{display:none!important}
+  html,body{background:#fff}
+  main{max-width:none;padding:0;margin:0}
+  .blatt{margin:0;gap:0 2.5mm}
+  .k{border-color:#bbb}
+}
+</style></head>
+<body>
+<header class="neutral nodruck"><h1>Karten drucken</h1><a href="index.html">Start</a></header>
+<main>
+<div class="nodruck">
+<div class="steuer">
+  <div><label for="von">von Nummer</label><input id="von" type="number" min="1" value="1"></div>
+  <div><label for="bis">bis Nummer</label><input id="bis" type="number" min="1" value="150"></div>
+  <button class="gross" id="druck" style="width:auto;margin:0;padding:12px 20px">Drucken</button>
+</div>
+<p class="klein">Drucken auf A4, Größe „100 %“ / „Tatsächliche Größe“, ohne Kopf- und Fußzeilen. 21 Karten je Blatt (Format 63,5 × 38,1 mm, wie bei Etikettenbögen), sonst mit Schere an den Strichen schneiden.</p>
+</div>
+<div class="blatt" id="blatt"></div>
+</main>
+<script src="qr.js"></script>
+<script>
+function zeichne(){
+  var von=Math.max(1,parseInt(document.getElementById('von').value,10)||1);
+  var bis=Math.min(999999,Math.max(von,parseInt(document.getElementById('bis').value,10)||von));
+  if(bis-von>999) bis=von+999;
+  var h='';
+  for(var n=von;n<=bis;n++){
+    var z=('0000'+n).slice(-Math.max(4,String(n).length));
+    h+='<div class="k"><div class="q">'+qrSvg('GK-'+z)+'</div><div class="t"><small>Guthabenkarte</small><b>'+z+'</b></div></div>';
+  }
+  document.getElementById('blatt').innerHTML=h;
+}
+document.getElementById('von').oninput=zeichne;
+document.getElementById('bis').oninput=zeichne;
+document.getElementById('druck').onclick=function(){ window.print(); };
+zeichne();
+</script>
+</body></html>
